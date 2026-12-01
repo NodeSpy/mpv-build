@@ -1,0 +1,123 @@
+name: FFmpeg with aeval
+
+# This fork's one change to the build: FFmpeg's `aeval` filter in the Apple
+# libraries (the driver's --enable-filter list), for a player that plays a tone
+# over parts of the audio.
+#
+# Upstream's publish pipeline names every binary under edde746/mpv-build
+# (scripts/keys.py), so it can't publish here. This builds FFmpeg alone for
+# each Apple platform, every other library restored from upstream's published
+# binaries, merges the XCFrameworks as publish.yml does and uploads FFmpeg's to
+# a release of this fork. Package.swift is pointed at them by hand afterwards.
+on:
+  push:
+    branches:
+      - aeval
+    paths:
+      - 'Sources/BuildScripts/**'
+      - '.github/workflows/aeval.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    permissions:
+      contents: read
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macos
+            platforms: macos
+          - name: maccatalyst
+            platforms: maccatalyst
+          - name: iphoneos
+            platforms: ios-device
+          - name: iphonesimulator
+            platforms: ios-simulator
+          - name: tvos
+            platforms: tvos-device
+          - name: tvsimulator
+            platforms: tvos-simulator
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          brew install autoconf automake libtool ninja rustup
+          python -m pip install meson==1.4.2
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          rust_version="$(sed -n 's/^rust=//p' toolchain/apple.txt)"
+          test -n "$rust_version"
+          rustup toolchain install "$rust_version" --profile minimal --no-self-update \
+            --component rustc,cargo,rust-std \
+            --target aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios,aarch64-apple-tvos,aarch64-apple-tvos-sim
+
+      - name: Build FFmpeg (${{ matrix.name }})
+        run: make build use-prebuilt libs=FFmpeg platform=${{ matrix.platforms }}
+
+      - name: Check that the build has aeval
+        shell: bash
+        run: |
+          found="$(grep -rl 'ff_af_aeval' dist --include='*.a' | head -1 || true)"
+          if [ -z "$found" ]; then
+            found="$(find dist -name 'Libavfilter' -type f | head -1)"
+            test -n "$found"
+            nm -g "$found" 2>/dev/null | grep -q 'ff_af_aeval'
+          fi
+          echo "aeval is in ${found}"
+
+      - name: Upload platform build (${{ matrix.name }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: apple-${{ matrix.name }}
+          path: |
+            ./dist/release/*.zip
+            ./dist/release/*.checksum.txt
+          if-no-files-found: error
+
+  release:
+    name: Merge and release
+    needs: build
+    permissions:
+      contents: write
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download platform builds
+        uses: actions/download-artifact@v4
+        with:
+          pattern: apple-*
+          path: ./dist/partials
+
+      - name: Merge platform XCFrameworks
+        run: python3 scripts/merge_xcframeworks.py dist/partials dist/release
+
+      - name: Release FFmpeg's XCFrameworks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          cd dist/release
+          ls -la
+          assets=(Libavcodec Libavdevice Libavfilter Libavformat Libavutil Libswresample Libswscale)
+          files=()
+          for name in "${assets[@]}"; do
+            test -f "${name}.xcframework.zip"
+            files+=("${name}.xcframework.zip")
+          done
+          shasum -a 256 "${files[@]}" | tee checksums.txt
+          tag="ffmpeg-aeval-${GITHUB_SHA::12}"
+          gh release create "$tag" --target "$GITHUB_SHA" --title "FFmpeg with aeval (${GITHUB_SHA::12})" \
+            --notes "FFmpeg's Apple XCFrameworks built from ${GITHUB_SHA} with the aeval filter enabled. Every other library is upstream's (edde746/mpv-build)." \
+            "${files[@]}" checksums.txt

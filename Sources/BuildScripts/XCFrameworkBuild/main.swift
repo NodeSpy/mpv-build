@@ -592,6 +592,8 @@ private class BuildFFMPEG: BaseBuild {
         "--disable-filters",
         "--enable-filter=crop",
         "--enable-filter=acompressor",
+        // Not upstream's: a player's censor plays a tone over parts of the audio with it.
+        "--enable-filter=aeval",
         "--enable-filter=aformat", "--enable-filter=amix", "--enable-filter=anull",
         "--enable-filter=aresample",
         "--enable-filter=areverse", "--enable-filter=asetrate", "--enable-filter=atempo",
