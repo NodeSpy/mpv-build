@@ -9,6 +9,10 @@ name: FFmpeg with aeval
 # each Apple platform, every other library restored from upstream's published
 # binaries, merges the XCFrameworks as publish.yml does and uploads FFmpeg's to
 # a release of this fork. Package.swift is pointed at them by hand afterwards.
+#
+# One job, the platforms one after another: this fork waits ten minutes and
+# more for a hosted macOS runner, and a job no runner takes within fifteen is
+# cancelled, so six parallel legs rarely all start.
 on:
   push:
     branches:
@@ -26,26 +30,11 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.name }}
+    name: Build, merge and release
     permissions:
-      contents: read
+      contents: write
     runs-on: macos-26
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: macos
-            platforms: macos
-          - name: maccatalyst
-            platforms: maccatalyst
-          - name: iphoneos
-            platforms: ios-device
-          - name: iphonesimulator
-            platforms: ios-simulator
-          - name: tvos
-            platforms: tvos-device
-          - name: tvsimulator
-            platforms: tvos-simulator
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
 
@@ -62,57 +51,52 @@ jobs:
             --component rustc,cargo,rust-std \
             --target aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios,aarch64-apple-tvos,aarch64-apple-tvos-sim
 
-      - name: Build FFmpeg (${{ matrix.name }})
-        run: make build use-prebuilt libs=FFmpeg platform=${{ matrix.platforms }}
-
-      - name: Check that the build has aeval
+      # Each platform as publish.yml's build-apple leg builds it, from a clean
+      # dist/, its zips set aside under the name that leg uploads them as.
+      - name: Build FFmpeg for each platform
         shell: bash
         run: |
-          found="$(grep -rl 'ff_af_aeval' dist --include='*.a' | head -1 || true)"
-          if [ -z "$found" ]; then
-            found="$(find dist -name 'Libavfilter' -type f | head -1)"
-            test -n "$found"
-            nm -g "$found" 2>/dev/null | grep -q 'ff_af_aeval'
-          fi
-          echo "aeval is in ${found}"
-
-      - name: Upload platform build (${{ matrix.name }})
-        uses: actions/upload-artifact@v4
-        with:
-          name: apple-${{ matrix.name }}
-          path: |
-            ./dist/release/*.zip
-            ./dist/release/*.checksum.txt
-          if-no-files-found: error
-
-  release:
-    name: Merge and release
-    needs: build
-    permissions:
-      contents: write
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Download platform builds
-        uses: actions/download-artifact@v4
-        with:
-          pattern: apple-*
-          path: ./dist/partials
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/partials"
+          for leg in macos:macos maccatalyst:maccatalyst iphoneos:ios-device iphonesimulator:ios-simulator tvos:tvos-device tvsimulator:tvos-simulator; do
+            name="${leg%%:*}"
+            platform="${leg##*:}"
+            echo "::group::${name}"
+            rm -rf dist
+            make build use-prebuilt libs=FFmpeg platform="${platform}"
+            mkdir -p "$RUNNER_TEMP/partials/apple-${name}"
+            cp dist/release/*.zip "$RUNNER_TEMP/partials/apple-${name}/"
+            echo "::endgroup::"
+          done
+          rm -rf dist
 
       - name: Merge platform XCFrameworks
-        run: python3 scripts/merge_xcframeworks.py dist/partials dist/release
+        run: python3 scripts/merge_xcframeworks.py "$RUNNER_TEMP/partials" dist/release
+
+      - name: Check that every slice of Libavfilter has aeval
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -q dist/release/Libavfilter.xcframework.zip -d "$RUNNER_TEMP/check"
+          count=0
+          while IFS= read -r binary; do
+            strings -a "$binary" | grep -q "Filter audio signal according to a specified expression" \
+              || { echo "no aeval in ${binary}"; exit 1; }
+            echo "aeval: ${binary#"$RUNNER_TEMP/check/"}"
+            count=$((count + 1))
+          done < <(find "$RUNNER_TEMP/check" -type f -name Libavfilter)
+          test "$count" -ge 6
 
       - name: Release FFmpeg's XCFrameworks
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
+          set -euo pipefail
           cd dist/release
           ls -la
-          assets=(Libavcodec Libavdevice Libavfilter Libavformat Libavutil Libswresample Libswscale)
           files=()
-          for name in "${assets[@]}"; do
+          for name in Libavcodec Libavdevice Libavfilter Libavformat Libavutil Libswresample Libswscale; do
             test -f "${name}.xcframework.zip"
             files+=("${name}.xcframework.zip")
           done
