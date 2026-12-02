@@ -73,6 +73,17 @@ jobs:
       - name: Merge platform XCFrameworks
         run: python3 scripts/merge_xcframeworks.py "$RUNNER_TEMP/partials" dist/release
 
+      # Before the check and the release, so a failure after an hour's build
+      # doesn't lose it.
+      - name: Keep the merged XCFrameworks
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-aeval-xcframeworks
+          path: ./dist/release/*.xcframework.zip
+          if-no-files-found: error
+
+      # grep -c reads to the end: with -q it leaves at the first match, strings
+      # dies writing to the closed pipe and pipefail fails the step.
       - name: Check that every slice of Libavfilter has aeval
         shell: bash
         run: |
@@ -80,7 +91,7 @@ jobs:
           unzip -q dist/release/Libavfilter.xcframework.zip -d "$RUNNER_TEMP/check"
           count=0
           while IFS= read -r binary; do
-            strings -a "$binary" | grep -q "Filter audio signal according to a specified expression" \
+            strings -a "$binary" | grep -c "Filter audio signal according to a specified expression" > /dev/null \
               || { echo "no aeval in ${binary}"; exit 1; }
             echo "aeval: ${binary#"$RUNNER_TEMP/check/"}"
             count=$((count + 1))

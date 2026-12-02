@@ -49,7 +49,7 @@ check="$(mktemp -d)"
 unzip -q dist/release/Libavfilter.xcframework.zip -d "${check}"
 count=0
 while IFS= read -r binary; do
-  strings -a "${binary}" | grep -q "Filter audio signal according to a specified expression" \
+  strings -a "${binary}" | grep -c "Filter audio signal according to a specified expression" > /dev/null \
     || { echo "no aeval in ${binary}" >&2; exit 1; }
   count=$((count + 1))
 done < <(find "${check}" -type f -name Libavfilter)
