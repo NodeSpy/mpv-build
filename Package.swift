@@ -156,38 +156,38 @@ let package = Package(
 
         .binaryTarget(
             name: "Libavcodec",
-            url: "https://github.com/edde746/mpv-build/releases/download/binaries-206225df9862/Libavcodec-681aab7f78ce.xcframework.zip",
-            checksum: "c14ccad124bd1d4ef8bbcfc68739938ce82c171b6ecb1166e9dcaae8375a3cdb"
+            url: "https://github.com/NodeSpy/mpv-build/releases/download/ffmpeg-aeval-389464ebc606/Libavcodec.xcframework.zip",
+            checksum: "9d8a31b54cc72e69d38d5ed7a8900e41c9b2cdea14a8ddfd8d62c841f37f2210"
         ),
         .binaryTarget(
             name: "Libavdevice",
-            url: "https://github.com/edde746/mpv-build/releases/download/binaries-206225df9862/Libavdevice-681aab7f78ce.xcframework.zip",
-            checksum: "c02b46c871bd446cbb8d0317a6249927f56a0f25a124d0b167cf41cb768f4ab9"
+            url: "https://github.com/NodeSpy/mpv-build/releases/download/ffmpeg-aeval-389464ebc606/Libavdevice.xcframework.zip",
+            checksum: "3caf1713c890ba4d9b72dbbe492819ca0e3b1c77a89b14caa22b97cdf65d7ec5"
         ),
         .binaryTarget(
             name: "Libavformat",
-            url: "https://github.com/edde746/mpv-build/releases/download/binaries-206225df9862/Libavformat-681aab7f78ce.xcframework.zip",
-            checksum: "ff76dccf9b5d613b7e709f18db9d2cea63224f6392362cbe046b550907a752bf"
+            url: "https://github.com/NodeSpy/mpv-build/releases/download/ffmpeg-aeval-389464ebc606/Libavformat.xcframework.zip",
+            checksum: "f849e679893f749d6f5022977d71dc11a003172d56aa10034a24ad48083ce6db"
         ),
         .binaryTarget(
             name: "Libavfilter",
-            url: "https://github.com/edde746/mpv-build/releases/download/binaries-206225df9862/Libavfilter-681aab7f78ce.xcframework.zip",
-            checksum: "aeaebec4298c345505b377c4188f411712bb974c15465204d8509e08dc89b913"
+            url: "https://github.com/NodeSpy/mpv-build/releases/download/ffmpeg-aeval-389464ebc606/Libavfilter.xcframework.zip",
+            checksum: "bce04cce72b0f1afd41f92a8e694cd1689ea0908e873f4fbb780a7a96cbf99bf"
         ),
         .binaryTarget(
             name: "Libavutil",
-            url: "https://github.com/edde746/mpv-build/releases/download/binaries-206225df9862/Libavutil-681aab7f78ce.xcframework.zip",
-            checksum: "6cfbf000ed17078b7d10671760d6793b8cc72fbb51566e8583e2663cb53cb91e"
+            url: "https://github.com/NodeSpy/mpv-build/releases/download/ffmpeg-aeval-389464ebc606/Libavutil.xcframework.zip",
+            checksum: "f183a3ff4716eef765a376820c3144e50c23d0c637d238a6e5b862dac36b64dd"
         ),
         .binaryTarget(
             name: "Libswresample",
-            url: "https://github.com/edde746/mpv-build/releases/download/binaries-206225df9862/Libswresample-681aab7f78ce.xcframework.zip",
-            checksum: "656d7d04a1aeb9637ddbb09746015a13de5737a7f3482580101c4d1409c234d6"
+            url: "https://github.com/NodeSpy/mpv-build/releases/download/ffmpeg-aeval-389464ebc606/Libswresample.xcframework.zip",
+            checksum: "8133007e31690cb8636bb0d20f6b9c8465d02a64424af4af99695c2dca956852"
         ),
         .binaryTarget(
             name: "Libswscale",
-            url: "https://github.com/edde746/mpv-build/releases/download/binaries-206225df9862/Libswscale-681aab7f78ce.xcframework.zip",
-            checksum: "c95006a7a85121144727a57813fd3611fac6c2552904f3dd7e42c5c4a887df9a"
+            url: "https://github.com/NodeSpy/mpv-build/releases/download/ffmpeg-aeval-389464ebc606/Libswscale.xcframework.zip",
+            checksum: "00b75bd28c1881e963d492c7e2e9080c5b97ecfa49358cd6a0452d870fb633d7"
         ),
 
         .binaryTarget(
